@@ -31,13 +31,23 @@ const RAFFLE_ADDRESS = (process.env.NEXT_PUBLIC_RAFFLE_ADDRESS || '0x57e0839e223
 export default function RaffleDashboard() {
     const { login, logout, authenticated, user } = usePrivy();
     const { isAuthorized, hasEmbeddedWallet } = useKRNLAuth(); // Assuming useKRNLAuth is updated or isAuthorized is still relevant
-    const { runWorkflow, statusCode, error, steps, currentStep } = useKRNLWorkflow();
-    const { embeddedWallet, enableSmartAccount, isLoading: authLoading } = useKRNL();
+    const { runWorkflow, statusCode, error: workflowError, steps, currentStep } = useKRNLWorkflow();
+    const {
+        embeddedWallet,
+        enableSmartAccount,
+        checkAuth,
+        error: krnlError,
+        isAuthenticated: krnlAuthenticated,
+        isReady: krnlReady,
+        walletsReady,
+        isLoading: authLoading,
+    } = useKRNL();
 
     const [walletBalance, setWalletBalance] = useState('0');
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [history, setHistory] = useState<any[]>([]);
+    const [authAttempt, setAuthAttempt] = useState(false);
 
     // useEffect(() => {
     //     if (embeddedWallet) {
@@ -173,6 +183,20 @@ export default function RaffleDashboard() {
         }
     }, [embeddedWallet?.address, publicClient]);
 
+    useEffect(() => {
+        if (embeddedWallet?.address) {
+            fetchData();
+        }
+    }, [embeddedWallet?.address, fetchData]);
+
+    useEffect(() => {
+        if (!authAttempt) return;
+        if (authLoading) return;
+        if (!krnlError) return;
+        toast.error(String(krnlError), { id: 'auth' });
+        setAuthAttempt(false);
+    }, [authAttempt, authLoading, krnlError]);
+
     const handleCopy = async (text: string, label: string) => {
         const res = await copyToClipboard(text);
         if (res.success) {
@@ -231,6 +255,21 @@ export default function RaffleDashboard() {
     };
 
     const handleEnableSmartAccount = useCallback(async () => {
+        if (!krnlReady || !walletsReady) {
+            toast.error('Wallet is still initializing. Please try again in a moment.', { id: 'auth-error' });
+            return false;
+        }
+
+        if (!krnlAuthenticated && !authenticated) {
+            toast.error('Please login first to authorize the smart account.', { id: 'auth-error' });
+            return false;
+        }
+
+        if (!embeddedWallet?.address) {
+            toast.error('No embedded wallet found. Please login and create an embedded wallet.', { id: 'auth-error' });
+            return false;
+        }
+
         // Check if balance is sufficient (> 0 ETH)
         const currentBalance = parseFloat(walletBalance);
         if (currentBalance <= 0) {
@@ -240,19 +279,23 @@ export default function RaffleDashboard() {
 
         try {
             toast.loading('Authorizing Smart Account...', { id: 'auth' });
+            setAuthAttempt(true);
             const success = await enableSmartAccount();
+            console.log(success);
             if (success) {
                 toast.success('Smart Account Authorized!', { id: 'auth' });
+                setAuthAttempt(false);
             } else {
-                toast.error('Failed to authorize Smart Account', { id: 'auth' });
+                toast.error(krnlError ? String(krnlError) : 'Failed to authorize Smart Account', { id: 'auth' });
             }
             return success;
         } catch (error) {
             console.error('Failed to enable smart account:', error);
             toast.error('Authorization failed', { id: 'auth' });
+            setAuthAttempt(false);
             return false;
         }
-    }, [walletBalance, enableSmartAccount]);
+    }, [krnlReady, walletsReady, krnlAuthenticated, authenticated, embeddedWallet?.address, walletBalance, enableSmartAccount, checkAuth, krnlError]);
 
     const handleFinalize = async () => {
         setLoading(true);
