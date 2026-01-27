@@ -1,0 +1,107 @@
+{
+  "chain_id": 11155111,
+  "sender": "{{ENV.SENDER_ADDRESS}}",
+  "delegate": "{{TRANSACTION_INTENT_DELEGATE}}",
+  "attestor": "{{ENV.ATTESTOR_IMAGE}}",
+  "target": {
+    "contract": "{{ENV.TARGET_CONTRACT}}",
+    "function": "enter((uint256,uint256,bytes32,(bytes32,bytes,bytes)[],bytes,bool,bytes),uint256)",
+    "authData_result": "${construct-evm.result}",
+    "parameters": [
+      {
+        "name": "param1",
+        "type": "uint256",
+        "value": "{{USDC_AMOUNT}}"
+      }
+    ]
+  },
+  "sponsor_execution_fee": true,
+  "value": "0",
+  "intent": {
+    "id": "{{TRANSACTION_INTENT_ID}}",
+    "signature": "{{USER_SIGNATURE}}",
+    "deadline": "{{TRANSACTION_INTENT_DEADLINE}}"
+  },
+  "rpc_url": "https://eth-sepolia.g.alchemy.com/v2/hIIekZ1TBXEvs_NZI7cew",
+  "bundler_url": "https://api.pimlico.io/v2/11155111/rpc?apikey=pim_F6fDqhoPxA7FRFSxKQVfxj",
+  "paymaster_url": "https://api.pimlico.io/v2/11155111/rpc?apikey=pim_F6fDqhoPxA7FRFSxKQVfxj",
+  "gas_limit": "100000",
+  "max_fee_per_gas": "20000000000",
+  "max_priority_fee_per_gas": "2000000000",
+  "workflow": {
+    "name": "avelot",
+    "version": "v1.0.0",
+    "steps": [
+      {
+        "name": "evm-data-fetcher-1767459976545",
+        "image": "ghcr.io/krnl-labs/executor-evm-read@sha256:9c15f3e004352f1062a22b8bf7d7fa80498449b9407bc6efc107dbdd7acce5a4",
+        "attestor": "https://public.mypinata.cloud/ipfs/bafybeid3msoebov6o54rtvjtrdwv7fg6tkeye2skrxh6jis25zok6pavzi",
+        "next": "construct-evm",
+        "config": {
+          "function_signature": "isBlacklisted(address)",
+          "input_parameters": [
+            {
+              "name": "account",
+              "type": "address"
+            }
+          ],
+          "output_parameters": [
+            {
+              "name": "blacklisted",
+              "type": "bool"
+            }
+          ]
+        },
+        "inputs": {
+          "value": {
+            "account": "{{ENV.ACCOUNT}}"
+          },
+          "url": "https://eth-sepolia.g.alchemy.com/v2/hIIekZ1TBXEvs_NZI7cew",
+          "chainid": 11155111,
+          "contractAddress": "0xA5245D1E3b2A8b35c3D1da67E3c6FdB79164747B"
+        },
+        "outputs": [
+          {
+            "name": "blacklisted",
+            "value": "response.0",
+            "export": true
+          }
+        ]
+      },
+      {
+        "name": "construct-evm",
+        "image": "ghcr.io/krnl-labs/executor-evm-read@sha256:9c15f3e004352f1062a22b8bf7d7fa80498449b9407bc6efc107dbdd7acce5a4",
+        "attestor": "https://public.mypinata.cloud/ipfs/bafybeid3msoebov6o54rtvjtrdwv7fg6tkeye2skrxh6jis25zok6pavzi",
+        "next": null,
+        "config": {
+          "parameters": [
+            {
+              "name": "authData",
+              "type": "tuple",
+              "components": [
+                {
+                  "name": "blacklisted",
+                  "type": "bool"
+                }
+              ]
+            }
+          ]
+        },
+        "inputs": {
+          "value": {
+            "authData": {
+              "blacklisted": "${evm-data-fetcher-1767459976545.blacklisted}"
+            }
+          }
+        },
+        "outputs": [
+          {
+            "name": "result",
+            "value": "result",
+            "export": true
+          }
+        ]
+      }
+    ]
+  }
+}

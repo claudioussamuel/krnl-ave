@@ -2,10 +2,9 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useKRNLAuth, useKRNLWorkflow } from '@/lib/hooks';
-import { useKRNL } from '@krnl-dev/sdk-react-7702';
+import { useKRNL,useNodeConfig ,WorkflowStatusCode} from '@krnl-dev/sdk-react-7702';
 import { usePrivy } from '@privy-io/react-auth';
 import { raffleAbi } from '@/contracts/raffle.abi';
-import { krnlConfig } from '@/config/krnl.config';
 import { formatEther, parseEther, createPublicClient, http } from 'viem';
 import { sepolia } from 'viem/chains';
 import { toast } from 'react-hot-toast';
@@ -24,6 +23,7 @@ import {
     Settings
 } from 'lucide-react';
 import { formatAddress, formatBalance, copyToClipboard, cn } from '@/lib/utils';
+import { useTestScenario } from '@/hooks/useTestScenario';
 
 
 const RAFFLE_ADDRESS = (process.env.NEXT_PUBLIC_RAFFLE_ADDRESS || '0x57e0839e2232468eEb5e58BC3fA25157540E487D') as `0x${string}`;
@@ -31,8 +31,10 @@ const RAFFLE_ADDRESS = (process.env.NEXT_PUBLIC_RAFFLE_ADDRESS || '0x57e0839e223
 export default function RaffleDashboard() {
     const { login, logout, authenticated, user } = usePrivy();
     const { isAuthorized, hasEmbeddedWallet } = useKRNLAuth(); // Assuming useKRNLAuth is updated or isAuthorized is still relevant
-    const { runWorkflow, statusCode, error: workflowError, steps, currentStep } = useKRNLWorkflow();
+    const { runWorkflow } = useKRNLWorkflow();
     const {
+        executeWorkflowFromTemplate,  
+        statusCode,
         embeddedWallet,
         enableSmartAccount,
         checkAuth,
@@ -43,48 +45,16 @@ export default function RaffleDashboard() {
         isLoading: authLoading,
     } = useKRNL();
 
+const { getConfig } = useNodeConfig();
+  const { executeWorkflow, resetSteps, error: workflowError, steps, currentStep } = useTestScenario();
+    
+
     const [walletBalance, setWalletBalance] = useState('0');
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [history, setHistory] = useState<any[]>([]);
     const [authAttempt, setAuthAttempt] = useState(false);
 
-    // useEffect(() => {
-    //     if (embeddedWallet) {
-    //         console.log('🔗 Embedded Wallet:', embeddedWallet);
-    //     }
-    // }, [embeddedWallet]);
-
-    // Auto-authorize KRNL Smart Account when Privy is ready
-    // useEffect(() => {
-    //     const autoAuthorize = async () => {
-    //         if (authenticated && embeddedWallet && !isAuthorized) {
-    //             // Check balance before enabling smart account
-    //             try {
-    //                 const balanceWei = await publicClient.getBalance({ address: embeddedWallet.address as `0x${string}` });
-    //                 if (balanceWei === BigInt(0)) {
-    //                     console.warn('⚠️ Insufficient balance to authorize smart account');
-    //                     toast.error('You need some ETH in your embedded wallet to authorize the smart account.', { id: 'auth-error' });
-    //                     return;
-    //                 }
-
-    //                 console.log('🔄 Attempting to enable Smart Account...');
-    //                 toast.loading('Authorizing Smart Account...', { id: 'auth' });
-    //                 const success = await enableSmartAccount();
-
-    //                 if (success) {
-    //                     console.log('✨ Smart Account enabled');
-    //                     toast.success('Smart Account Authorized!', { id: 'auth' });
-    //                 } else {
-    //                     toast.error('Failed to authorize Smart Account', { id: 'auth' });
-    //                 }
-    //             } catch (err) {
-    //                 console.error('Auth error:', err);
-    //             }
-    //         }
-    //     };
-    //     autoAuthorize();
-    // }, [authenticated, embeddedWallet, isAuthorized, enableSmartAccount]);
 
     const [currentRoundId, setCurrentRoundId] = useState<bigint>(BigInt(0));
     const [roundData, setRoundData] = useState<any>(null);
@@ -95,7 +65,7 @@ export default function RaffleDashboard() {
 
     const publicClient = useMemo(() => createPublicClient({
         chain: sepolia,
-        transport: http(krnlConfig.rpcUrl)
+        transport: http("https://eth-sepolia.g.alchemy.com/v2/hIIekZ1TBXEvs_NZI7cew") 
     }), []);
 
     const fetchData = useCallback(async () => {
@@ -204,12 +174,6 @@ export default function RaffleDashboard() {
         }
     };
 
-    // useEffect(() => {
-    //     fetchData();
-
-    //     const interval = setInterval(fetchData, 10000);
-    //     return () => clearInterval(interval);
-    // }, [embeddedWallet?.address]);
 
     useEffect(() => {
         if (roundData?.endTime) {
@@ -559,8 +523,10 @@ export default function RaffleDashboard() {
                             </div>
 
                             <button
-                                onClick={handleEnter}
-                                disabled={loading || !authenticated || !isAuthorized || !amount || (roundData && BigInt(roundData.endTime) < BigInt(Math.floor(Date.now() / 1000)))}
+                                onClick={async () => {
+                                    await executeWorkflow("A",amount)
+                                }}
+                                disabled={loading || !authenticated || !isAuthorized || !amount }
                                 className="w-full py-4 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 transition-all font-black text-lg shadow-lg shadow-indigo-500/20 active:scale-[0.98]"
                             >
                                 {loading ? (
@@ -568,7 +534,7 @@ export default function RaffleDashboard() {
                                         <Loader2 className="w-5 h-5 animate-spin" />
                                         <span>Processing...</span>
                                     </div>
-                                ) : (roundData && BigInt(roundData.endTime) < BigInt(Math.floor(Date.now() / 1000))) ? 'Round Ended' : 'Deposit & Enter'}
+                                ) :  'Deposit & Enter'}
                             </button>
                         </div>
 
