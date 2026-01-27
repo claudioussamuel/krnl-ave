@@ -216,7 +216,7 @@ export const useTestScenario = () => {
       console.log('[useTestScenario] ✅ Replacements created');
 
       console.log('[useTestScenario] 🎯 Executing workflow from template...');
-     var check = await executeWorkflowFromTemplate(selectedScenario as WorkflowObject, replacements);
+     var check = await executeWorkflowFromTemplate(selectedScenario as unknown as WorkflowObject, replacements);
       console.log('[useTestScenario] ✅ Workflow executed successfully!', { check });
 
     } catch (error) {
